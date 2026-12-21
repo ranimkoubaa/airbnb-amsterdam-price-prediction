@@ -1,0 +1,16 @@
+{
+  "accommodates": 2,
+  "room_type": "Private room",
+  "neighbourhood_cleansed": "Centrum-West",
+  "property_type": "Private room",
+  "bedrooms": 1,
+  "beds": 1,
+  "latitude": 52.3731,
+  "longitude": 4.8932,
+  "bathrooms_text": "1 shared bath",
+  "amenities": ["Wifi", "Air conditioning", "Dishwasher"],
+  "description": "Bright private room near the canal",
+  "number_of_reviews": 12,
+  "host_is_superhost": true,
+  "has_availability": true
+}
