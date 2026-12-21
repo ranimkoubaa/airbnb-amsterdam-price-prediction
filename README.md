@@ -17,7 +17,6 @@ Projet de Data Mining & Machine Learning (2ème année Cycle Ingénieur Informat
 ```text
 .
 ├── Projet_DM_ML_Airbnb_Amsterdam_final_avec_NLP_et_deploiement.ipynb  # Notebook complet (EDA → NLP → Déploiement)
-├── airbnb_amsterdam_price_prediction.ipynb                            # Version initiale EDA
 ├── listings.csv                                                       # Jeu de données Inside Airbnb Amsterdam
 ├── app.py                                                             # API FastAPI (/health, /metadata, /predict)
 ├── artifacts/
