@@ -1,29 +1,93 @@
-# Déploiement Airbnb Amsterdam — FastAPI + Docker
+# Prédiction du prix Airbnb à Amsterdam — Data Mining, Machine Learning & Déploiement
 
-Prototype pédagogique pour servir le Gradient Boosting entraîné dans le notebook. L’API accepte des caractéristiques d’annonce et renvoie un prix en EUR/nuit avec la fourchette empirique calculée dans le notebook.
+Projet de Data Mining & Machine Learning (2ème année Cycle Ingénieur Informatique — IIT, 2026–2027) visant à **estimer le prix par nuit (en EUR)** d’une annonce Airbnb à Amsterdam afin d’aider un hôte à fixer un tarif cohérent avec le marché, accompagné d’une fourchette empirique indicative et d’une API déployable avec **FastAPI** et **Docker**.
 
-## 1. Exporter le modèle depuis le notebook
+---
 
-1. Ouvrir `Projet_DM_ML_Airbnb_Amsterdam_final_avec_NLP_et_deploiement.ipynb` dans Jupyter.
-2. Placer `listings.csv` à l’endroit attendu par le notebook et exécuter ses cellules de haut en bas.
-3. La dernière cellule de déploiement écrit `artifacts/airbnb_model.joblib` et `artifacts/requirements-model.txt` dans ce dossier. Elle exporte le Gradient Boosting, les colonnes exactes après encodage, les catégories connues, la version de scikit-learn et le facteur de la fourchette.
-4. Si le notebook est lancé depuis un autre répertoire, copier les deux fichiers créés dans le sous-dossier `artifacts/` de ce projet.
+## 1. Jeu de données et problématique
 
-L’artefact contient un objet sérialisé avec `joblib`. Ne charger que le fichier produit par votre propre notebook : un fichier joblib provenant d’une source non fiable peut exécuter du code au chargement.
+- **Source :** Inside Airbnb — Amsterdam (`listings.csv`, scrape du 17/09/2026, licence CC0 1.0).
+- **Volume :** 10 612 annonces brutes × 90 colonnes ; **6 032 annonces exploitables** après filtrage (annonces avec prix et prix ≤ 3 000 €), **44 variables** avant encodage (**75 colonnes** après `get_dummies`).
+- **Tâche :** Régression supervisée sur le **logarithme du prix** (`log(price)`) afin de traiter la forte asymétrie de la cible et mesurer les écarts de façon multiplicative.
 
-## 2. Lancer l’API localement
+---
 
-Depuis ce dossier, avec Python 3.12 :
+## 2. Contenu du dépôt
+
+```text
+.
+├── Projet_DM_ML_Airbnb_Amsterdam_final_avec_NLP_et_deploiement.ipynb  # Notebook complet (EDA → NLP → Déploiement)
+├── airbnb_amsterdam_price_prediction.ipynb                            # Version initiale EDA
+├── listings.csv                                                       # Jeu de données Inside Airbnb Amsterdam
+├── app.py                                                             # API FastAPI (/health, /metadata, /predict)
+├── artifacts/
+│   ├── airbnb_model.joblib                                            # Modèle Gradient Boosting + métadonnées exportées
+│   └── requirements-model.txt                                         # Verrou exact de scikit-learn (1.9.1)
+├── tests/
+│   └── test_api.py                                                    # Tests automatisés de l’API (pytest)
+├── exemple_requete.json                                               # Exemple de payload JSON pour /predict
+├── requirements.txt                                                   # Dépendances de l’API
+├── requirements-dev.txt                                               # Dépendances de test (pytest, httpx)
+├── Dockerfile                                                         # Image Docker Python 3.12-slim
+└── .dockerignore / .gitignore
+```
+
+---
+
+## 3. Méthodologie du projet (Notebook)
+
+Le notebook `Projet_DM_ML_Airbnb_Amsterdam_final_avec_NLP_et_deploiement.ipynb` est reproductible de haut en bas (`RANDOM_STATE = 42`) et suit les étapes suivantes :
+
+1. **Contexte, dataset et problématique** : vérification de la devise (`EUR`), définition du périmètre et dictionnaire des variables.
+2. **Exploration des données (6 analyses EDA)** :
+   - EDA 1 — Valeurs manquantes
+   - EDA 2 — Distribution du prix
+   - EDA 3 — Doublons, incohérences, fuites et redondances
+   - EDA 4 — Comparaison par groupes (quartier, type de logement, etc.)
+   - EDA 5 — Corrélations avec le prix
+   - EDA 6 — Valeurs aberrantes et dimension géographique
+3. **Préparation et prétraitement (6 techniques)** :
+   - Nettoyage des colonnes inutiles/fuites et des prix extrêmes (> 3 000 €)
+   - Construction de variables dérivées (`bathrooms_num`, `bath_shared`, `n_amenities`, `has_dishwasher`, `has_ac`, `has_elevator`, `has_bathtub`, `desc_len`, `has_reviews`, `dist_centre_km` par rapport à la place du Dam)
+   - Encodage catégoriel (`get_dummies` sur `room_type`, `neighbourhood_cleansed`, `property_type` avec regroupement `Other`)
+   - Transformation logarithmique de la cible (`log(prix)`)
+   - Suppression des variables redondantes
+   - Imputation des valeurs manquantes par la médiane (`SimpleImputer`) et comparaison de mises à l’échelle
+4. **Apprentissage supervisé (6 algorithmes tabulaires)** :
+   - Ridge, KNN, Arbre de décision, Random Forest (Bagging), Gradient Boosting (Boosting) et LightGBM, optimisés par validation croisée (`GridSearchCV`).
+5. **Évaluation et comparaison** : comparaison sur validation croisée commune puis évaluation sur le jeu de test séparé.
+6. **Extension NLP** : vectorisation **TF-IDF** sur le titre et la description avec régression **Ridge** sur le même découpage train/test pour mesurer l’apport du texte seul.
+7. **Étude comparative de la littérature** : mise en perspective avec des travaux publiés sur la prédiction de prix Airbnb (dont Amsterdam).
+8. **Scénario de déploiement & export** : export de `artifacts/airbnb_model.joblib` et `artifacts/requirements-model.txt` pour servir le modèle via FastAPI et Docker.
+
+---
+
+## 4. Reproduire le notebook et exporter le modèle
+
+1. Installer les dépendances du notebook : `numpy`, `pandas`, `matplotlib`, `seaborn`, `scikit-learn`, `lightgbm`.
+2. Placer `listings.csv` dans le dossier du projet et exécuter `Projet_DM_ML_Airbnb_Amsterdam_final_avec_NLP_et_deploiement.ipynb` de haut en bas.
+3. La dernière cellule génère `artifacts/airbnb_model.joblib` et `artifacts/requirements-model.txt`.
+
+> L’artefact contient un objet sérialisé avec `joblib`. Ne charger que le fichier produit par votre propre notebook : un fichier joblib provenant d’une source non fiable peut exécuter du code au chargement.
+
+---
+
+## 5. Lancer l’API localement (FastAPI)
+
+Depuis ce dossier, avec **Python 3.12** :
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate          # Windows : .venv\\Scripts\\activate
+source .venv/bin/activate          # Windows PowerShell : .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m pip install -r artifacts/requirements-model.txt
 uvicorn app:app --reload
 ```
 
-Ouvrir ensuite `http://127.0.0.1:8000/docs`, choisir `POST /predict`, puis essayer le JSON ci-dessous. `/metadata` affiche les catégories observées dans les données d’entraînement.
+- Documentation interactive Swagger : `http://127.0.0.1:8000/docs`
+- État du service : `GET http://127.0.0.1:8000/health`
+- Catégories connues du modèle : `GET http://127.0.0.1:8000/metadata`
+- Prédiction : `POST http://127.0.0.1:8000/predict` avec par exemple :
 
 ```json
 {
@@ -44,43 +108,34 @@ Ouvrir ensuite `http://127.0.0.1:8000/docs`, choisir `POST /predict`, puis essay
 }
 ```
 
-Les champs principaux requis sont `accommodates`, `room_type`, `neighbourhood_cleansed` et `property_type`. Les autres variables sont facultatives : les valeurs absentes sont imputées par le `SimpleImputer` ajusté pendant l’entraînement. Plus on renseigne de caractéristiques disponibles au moment de la prédiction, plus l’entrée ressemble au protocole du notebook. L’API renvoie un avertissement lorsqu’il manque des variables ou lorsqu’une catégorie n’a pas été observée.
+Les champs requis sont `accommodates`, `room_type`, `neighbourhood_cleansed` et `property_type` ; les variables manquantes sont imputées par le `SimpleImputer` ajusté pendant l’entraînement et signalées dans `warnings`.
 
-Pour lancer les tests simples de l’API :
+### Lancer les tests
 
 ```bash
 python -m pip install -r requirements-dev.txt
+python -m pip install -r artifacts/requirements-model.txt
 python -m pytest -q
 ```
 
-## 3. Construire et lancer Docker
-Docker doit être installé et démarré sur votre ordinateur. Exécutez l’export du notebook avant la construction : l’image inclut l’artefact modèle et le fichier qui verrouille la version exacte de scikit-learn.
+---
+
+## 6. Construire et lancer avec Docker
+
+Docker Desktop / Docker Engine doit être démarré :
 
 ```bash
 docker build -t airbnb-amsterdam-api .
 docker run --rm -p 8000:8000 airbnb-amsterdam-api
 ```
 
-Puis ouvrir `http://127.0.0.1:8000/docs`. Pour fermer le service, arrêter le conteneur dans le terminal (`Ctrl+C`).
+Ouvrir ensuite `http://127.0.0.1:8000/docs` (`Ctrl+C` pour arrêter le conteneur).
 
-## Architecture
+---
 
-```text
-Notebook entraîné
-  └─ modèle + colonnes + catégories + version + facteur → artifacts/airbnb_model.joblib
-                                                        │
-Entrée JSON → FastAPI → variables dérivées → get_dummies + alignement des colonnes
-                                                        │
-                                                        └→ Gradient Boosting → prix et intervalle
-                                                                  ↑
-                                                        Docker image / conteneur
-```
+## 7. Notes techniques et limites
 
-## Notes techniques et limites
-
-- Le service inverse la transformation `log(prix)` avec `exp()` avant de retourner le prix en euros.
-- La transformation des variables et `get_dummies` reproduisent le notebook pour cette démonstration; le modèle ne reçoit pas les données de test.
-- L’API vérifie que la version de `scikit-learn` correspond exactement à celle de l’entraînement. Le notebook écrit cette version dans `artifacts/requirements-model.txt`, utilisé pour installer les dépendances de Docker et de l’API.
-- Le notebook crée l’encodage catégoriel avant le découpage. Ce prototype conserve cette limite pédagogique; avant une mise en production, intégrer l’encodage dans un `ColumnTransformer` ajusté uniquement sur le train et refaire la validation.
-- La fourchette est empirique et mesurée sur un seul découpage. Elle n’est pas une garantie statistique et l’estimation ne garantit ni réservation ni revenu.
-- Cette démonstration est un service local conteneurisé, pas un déploiement public 24/7 ni un pipeline MLOps complet (CI/CD, suivi de dérive, Kubernetes, etc.).
+- L’API inverse la transformation `log(prix)` avec `exp()` avant de retourner le prix en euros.
+- L’API vérifie que la version de `scikit-learn` correspond exactement à celle de l’entraînement (`artifacts/requirements-model.txt`).
+- Le notebook réalise l’encodage catégoriel avant le découpage ; ce prototype conserve ce choix pédagogique (pour une mise en production, il faudrait encapsuler l’encodage dans un `ColumnTransformer` ajusté uniquement sur le train).
+- La fourchette est empirique sur le découpage du projet et ne constitue ni une garantie statistique ni une garantie de revenu.
